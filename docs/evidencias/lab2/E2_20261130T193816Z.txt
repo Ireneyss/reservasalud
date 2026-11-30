@@ -1,0 +1,14 @@
+== EVIDENCIA E2 · alumno=E050 · repo=Ireneyss/reservasalud · rama=main · commit=ca5dff7 · hora=2026-11-30T19:38:16Z
+== QUÉ DEMUESTRA: Push directo a main rechazado por el ruleset
+== ORDEN: git push origin main
+
+remote: error: GH013: Repository rule violations found for refs/heads/main.        
+remote: Review all repository rules at https://github.com/Ireneyss/reservasalud/rules?ref=refs%2Fheads%2Fmain        
+remote: 
+remote: - Changes must be made through a pull request.        
+remote: 
+To https://github.com/Ireneyss/reservasalud.git
+ ! [remote rejected] main -> main (push declined due to repository rule violations)
+error: failed to push some refs to 'https://github.com/Ireneyss/reservasalud.git'
+
+== CÓDIGO DE SALIDA: 1
