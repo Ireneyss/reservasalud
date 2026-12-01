@@ -73,3 +73,23 @@ He leído la política de uso de IA de la asignatura.
 - **Propósito (para qué lo necesitaba):** averiguar por qué Dependabot no había propuesto ningún cambio para la misma CVE que Trivy acababa de bloquear.
 - **Qué hace (con mis palabras):** el primer comando pide a la API de GitHub las alertas de Dependabot del repositorio y muestra de cada una el número, el estado, el paquete, la gravedad y la CVE. La primera vez respondió con un 403: las alertas estaban desactivadas, así que Dependabot no vigilaba nada. Las activé en Settings → Advanced Security. El segundo comando descarga el SBOM que GitHub genera a partir del grafo de dependencias de main y filtra dos paquetes: si aparece python-multipart, GitHub ya la conoce y las alertas pueden llegar. Así comprobé que un control que creía encendido desde el Paso A.6 no lo estaba, y que Trivy, en el pipeline, bloqueó la CVE en el momento sin depender de esa configuración.
 - **Evidencia de ejecución:** la salida de los dos comandos, resumida en la Sesión 4 de `docs/lab2-bitacora.md`; E13a (Trivy en rojo) y E13b (los cuatro checks en verde).
+
+## Entrada 8
+
+- **Herramienta:** Claude (claude.ai)
+- **Prompt (literal, copiado tal cual):** no hubo un prompt específico: le pasé la salida de la API de SonarQube Cloud, «secrets:S6698 BLOCKER src/citas_api/api/app.py línea 66 · Make sure this PostgreSQL password gets changed and removed from the code.», y después los valores medidos para cerrar el plan.
+- **Código recibido (el fragmento, o la ruta del archivo donde está):** el cambio de `dependencias_de_produccion()` en `src/citas_api/api/app.py` (`url = os.environ["DATABASE_URL"]` en lugar de `os.environ.get("DATABASE_URL", "<URL con contraseña>")`); las consultas a la API de SonarQube Cloud (`api/measures/component`, `api/issues/search` y `api/qualitygates/project_status`); y un script de Python que aplicó los cambios del cierre del plan en `docs/quality/PLAN-ACS.md` y `pyproject.toml`, comprobando que encuentra cada texto antes de cambiarlo.
+- **Dónde lo usé (parte, archivo o pregunta):** Parte J, Paso J.1 (PR #30 y PR #31).
+- **Propósito (para qué lo necesitaba):** cerrar la última vulnerabilidad que quedaba antes de la v1.0.0 (RC-1: 0 altas o críticas abiertas) y rellenar la columna v1.0.0 del plan con valores medidos, no estimados.
+- **Qué hace (con mis palabras):** al quitar el valor por defecto, la URL de la base de datos, con su contraseña, ya no está en el código: se lee del entorno, que definen `compose.yaml` y el `conftest.py` de las pruebas. Acceder con `os.environ[...]` en lugar de un `if` evita una rama sin cubrir que bajaría la cobertura del código nuevo en G2. Las consultas a la API devuelven las métricas y el estado del quality gate de `main` sin abrir la web, y así los valores del §12 se pueden repetir.
+- **Evidencia de ejecución:** PR #30 (los cuatro checks en verde y, tras fusionarlo, el quality gate de `main` en «OK» con 0 vulnerabilidades y security rating A) y PR #31 (el verificador con una sola FALTA, la E15).
+
+## Entrada 9
+
+- **Herramienta:** Claude (claude.ai)
+- **Prompt (literal, copiado tal cual):** no hubo un prompt específico: al terminar la Parte J le pedí seguir con el último PR, y Claude revisó la bitácora completa antes de cerrarla.
+- **Código recibido (el fragmento, o la ruta del archivo donde está):** un script de Python que añade a `docs/lab2-bitacora.md` la sección de la Parte F y la de la Parte J, y enlaza la fila E15 de `docs/evidencias/lab2/INDICE.md` con la Release; antes de escribir, comprueba que la fila E15 existe una sola vez y que la Parte F no estaba ya.
+- **Dónde lo usé (parte, archivo o pregunta):** Parte J, último PR («docs: evidencia E15»).
+- **Propósito (para qué lo necesitaba):** comprobar que la bitácora cubre todas las Partes antes de entregar y que lo que cuenta coincide con las evidencias y los PR.
+- **Qué hace (con mis palabras):** en la revisión salió que la Sesión 2 decía «Partes D a F», pero faltaba la sección de la Parte F; la añadí con un resumen de F.1 a F.3 y con mi revisión F.4 a los PR #9 y #13 de Liria18. La Parte J recoge el rojo de G2 en `main`, la corrección del PR #30, los valores del cierre del plan y la Release. Repasé cada dato con su fuente: los números de PR con las notas de la Release, los valores del §12 con las salidas de Ruff, `pytest`, `lint-imports` y la API de SonarQube Cloud, y la suma del paquete con el *digest* que muestra GitHub en la E15.
+- **Evidencia de ejecución:** `bash scripts/verificar_lab2.sh` con 32 OK y 0 FALTA, y la E15 enlazada en el INDICE.
