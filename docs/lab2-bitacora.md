@@ -221,6 +221,8 @@ Los dos límites son inclusivos porque el código rechaza con `inicio.time() < t
 **Qué me bloqueó:** `ruff format --check` marca `servicio_citas.py` por líneas antiguas del equipo fundador que no siguen el formato de Ruff (los diccionarios del `INSERT` y los textos de los SMS). No las reformateé en el PR de la corrección para no mezclar un cambio de estilo con un arreglo de seguridad; se resolverá con `pre-commit` en la Parte I. Además, el análisis automático de SonarQube Cloud no analiza los PR, solo `main`, así que el veredicto de G2 en cada PR llegará con el pipeline de la Parte I.
 
 
+**Verificación independiente en SonarQube Cloud:** tras fusionar la corrección, el análisis automático no se relanzó solo (seguía en el análisis de `e2f8b68`). Lo desactivé y volví a activar en Administration → Analysis Method, y analizó `main` en `cdc5fac`. Resultado: `pythonsecurity:S3649` abiertas 0 y vulnerabilidades 6 (antes 7). La Security rating sigue en E porque las vulnerabilidades más graves que quedan son las contraseñas escritas en el código (`compose.yaml` y la URL por defecto de `servicio_citas.py`), no la inyección. Los dos avisos del análisis (versión de Python y `sonar.tests` sin configurar) se resolverán con `sonar-project.properties` en la Parte I.
+
 ## Sesión 3 (Partes G y H)
 
 ## Sesión 4 (Partes I y J)
