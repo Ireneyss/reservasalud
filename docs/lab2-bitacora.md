@@ -225,4 +225,38 @@ Los dos límites son inclusivos porque el código rechaza con `inicio.time() < t
 
 ## Sesión 3 (Partes G y H)
 
+### Parte G — Refactorizar a puertos y adaptadores
+
+**Cómo lo hice.** Seguí la forma de Feathers: pasos pequeños, un commit por paso y la caracterización en verde después de cada uno (PR #22, evidencia E9).
+
+| Paso | Commit | Comprobación |
+|---|---|---|
+| G.2 Dominio: errores, modelos y puertos | `refactor(dominio): …` | `import citas_api.dominio.puertos` |
+| G.3 Casos de uso | `refactor(aplicacion): …` | importa |
+| G.4 Adaptadores | `refactor(adaptadores): …` | importan |
+| G.5 Raíz de composición y nuevo `main.py` | `refactor(api): …` | 33 passed con `servicio_citas.py` todavía en el repositorio |
+| G.6 Retirar el servicio heredado | `refactor: retirar ServicioCitas …` | 33 passed sin `servicio_citas.py`, Ruff limpio |
+
+**Qué me bloqueó y cómo lo resolví:** me salté el paso G.4 (ejecuté dos veces el del G.3) y, al llegar al G.5, las 33 pruebas fallaron con `ModuleNotFoundError: No module named 'citas_api.adaptadores'`; el commit se hizo igualmente porque las órdenes no estaban encadenadas. Como la rama no estaba subida, deshice ese commit con `git reset HEAD~1` (sin perder los archivos), hice el G.4 y repetí el G.5. Desde entonces encadeno las órdenes con `&&` para que el commit solo se haga si las pruebas pasan.
+
+✎ **¿Qué tres «flechas rojas» del mapa de la Parte B se han convertido en puertos? ¿Por qué el reloj es un puerto y no una simple llamada a `datetime.now()`?**
+Las tres flechas que salían de `ServicioCitas` hacia algo que no era Python puro: la base de datos (`create_engine`) es ahora el puerto `RepositorioCitas`, cumplido por `RepositorioCitasSQL`; el SMTP (`smtplib.SMTP`) es el puerto `Notificador`, cumplido por `NotificadorSMTP`; y el reloj (`datetime.now()`) es el puerto `Reloj`, cumplido por `RelojSistema`. El reloj es un puerto porque «la hora actual» es una dependencia externa igual que la base de datos: cambia cada vez que se ejecuta el código. Si el caso de uso llamara a `datetime.now()` directamente, las reglas que dependen de la hora (no reservar en el pasado, cancelar con 24 horas de antelación) solo se podrían probar el día y la hora adecuados. Con el puerto, la prueba le pasa un `RelojFijo` con el instante que quiere, y la regla de las 24 horas, que en la Parte E no pude probar, ahora se prueba con valores límite: 24 h y 1 min (se permite), 24 h exactas (se permite, porque la regla usa `<`) y 23 h 59 min (se rechaza).
+
+**Pruebas unitarias con dobles (G.7, PR «test: pruebas unitarias con dobles»).** 20 pruebas en `tests/unit/` que no usan Docker: `RepositorioEnMemoria` es un *fake* (un diccionario que se comporta como la base de datos), `NotificadorEspia` es un *spy* (guarda los SMS que se habrían enviado) y `RelojFijo` es un *stub* (devuelve siempre la misma hora). Siguen la escuela clásica o de Detroit: comprueban resultados con un fake con estado, no la secuencia de llamadas; el spy es la excepción, porque el SMS es un efecto hacia fuera. `test_api.py` monta la aplicación con `crear_app(Dependencias(...))` y comprueba que los errores de negocio se traducen a 404, 409 y 422. La evidencia E10b demuestra que pasan con PostgreSQL y Mailpit parados.
+
+✎ **Mis valores medidos, el cálculo completo y la respuesta del paso 6 (G.8, evidencia E10a)**
+
+Medición: cinco ejecuciones de cada suite con `scripts/medir_suites.sh`. Caracterización: 33 pruebas, media 3,035 s, **92,0 ms por prueba**. Unitarias: 20 pruebas, media 0,047 s, **2,3 ms por prueba**.
+
+1. Pregunta: cuando citas-api tenga 400 pruebas, ¿cuánto tardará la suite si todas fueran como las de caracterización y cuánto si el 90 % fueran unitarias?
+2. Datos: tc = 92,0 ms; tu = 2,3 ms; N = 400 pruebas; f = 0,9.
+3. Fórmulas: T_todas = N × tc; T_pirámide = f × N × tu + (1 − f) × N × tc.
+4. Sustitución:
+   - T_todas = 400 × 92,0 ms = 36 800 ms = **36,8 s**.
+   - T_pirámide = 0,9 × 400 × 2,3 ms + 0,1 × 400 × 92,0 ms = 360 × 2,3 + 40 × 92,0 = 828 ms + 3 680 ms = 4 508 ms ≈ **4,5 s**.
+   - Cociente = 36,8 / 4,508 ≈ **8,2**: la pirámide es unas 8 veces más rápida.
+5. Comprobación de sentido: el cociente está entre 1 y tc / tu = 92,0 / 2,3 = 40, como debe ser. Si f fuera 0, las dos fórmulas darían 36,8 s; si f fuera 1, la suite tardaría 400 × 2,3 ms = 0,92 s. En 30 ejecuciones diarias, la pirámide ahorraría (36,8 − 4,5) × 30 ≈ 969 s, unos 16 minutos por persona y día.
+6. Interpretación y decisión: por tanto, merece la pena que la mayoría de las pruebas nuevas sean unitarias y que la caracterización quede como red de seguridad. En el plan (RC-3) dejé el umbral de tiempo pendiente de esta medición; con ella lo fijo en **≤ 5 ms por prueba unitaria de media y sin Docker**, y la suite actual lo cumple (2,3 ms). Y sí, la prueba de las 24 horas es ahora determinista: usa `RelojFijo`, no la hora real, y en las cinco ejecuciones dio el mismo resultado (20 passed las cinco veces).
+
+
 ## Sesión 4 (Partes I y J)
