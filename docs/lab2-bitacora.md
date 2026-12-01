@@ -99,6 +99,76 @@ En rojo (🔴), las flechas que salen de `ServicioCitas` hacia algo que no es Py
 ✎ **¿Cuántas flechas rojas me han salido? ¿Qué significa eso para probar `reservar` sin arrancar Docker?**
 Me han salido 3: la base de datos, el servidor SMTP y el reloj. Significa que hoy no puedo probar `reservar` sin Docker: la clase crea ella misma el `create_engine` y el `smtplib.SMTP`, y lee la hora con `datetime.now()`, así que no puedo darle una base de datos en memoria, un SMS falso ni una hora fija. Cada prueba necesita PostgreSQL y Mailpit arrancados, es más lenta y depende del día en que se ejecute. Es el síntoma del Tema 4 (§4.8.1): una clase que crea sus propias dependencias no se puede probar aislada. En la Parte G cada flecha roja se convertirá en un puerto con su adaptador, y en las pruebas usaré dobles.
 
+### Parte C — Diagnóstico: medir el punto de partida
+
+#### C.1 — Primer análisis en SonarQube Cloud (evidencia E4)
+
+Proyecto `Ireneyss_reservasalud`, organización `ireneyss`, análisis automático activado y código nuevo definido como *Previous version*. Valores de la rama `main`:
+
+| Medida (dónde está) | Valor | Qué me dice |
+|---|---|---|
+| Lines of Code (Overview) | 431 | Es un servicio pequeño: 216 líneas en `src/citas_api`, 125 en `scripts` y 80 en `tests`. |
+| Maintainability rating y número de issues (Overview) | A (`sqale_rating` = 1.0) · 25 issues en total | Según Sonar, la mantenibilidad es buena. De los 25 issues, 18 son de fiabilidad y están en los scripts de Bash de `scripts/`, no en el código de la API. |
+| Technical Debt (Measures → Maintainability) | 36 min (`sqale_index`) | Arreglar todos los *code smells* costaría poco más de media hora. |
+| Technical Debt Ratio (Measures → Maintainability) | 0,3 % (`sqale_debt_ratio`) | Muy por debajo del 5 % que marca el límite de la A. |
+| Security issues y Security Hotspots (Overview) | 7 vulnerabilidades · Security rating E · 0 hotspots | Lo grave está en seguridad: la inyección SQL del historial, contraseñas en el código, SMTP sin TLS y el Dockerfile. |
+| Duplications (Overview) | 0,0 % | No hay código copiado y pegado. |
+
+El análisis muestra «2 analysis warnings» y *Coverage* sin datos: todavía no hay pipeline que ejecute las pruebas y suba la cobertura.
+
+#### C.2 — Ruff y la complejidad ciclomática
+
+`ruff check src` solo encuentra un problema: B904 en la línea 79 de `servicio_citas.py` (un `raise` dentro de un `except` sin `from err`). Que el linter esté casi limpio no significa que el código sea bueno: Ruff mira reglas locales y no ve que una clase hable con tres sistemas externos.
+
+Complejidad con `--select C901` y umbral 1: `crear_tablas` 3, `reservar` 13, `cancelar` 5 y `historial` 2.
+
+✎ **Mi cálculo de V(G) para `cancelar`, el valor de Ruff para `reservar` y el umbral que propongo**
+
+1. Pregunta: ¿cuántos caminos independientes tiene `cancelar` y cuántas pruebas necesita como mínimo?
+2. Datos: el código de `cancelar` tiene 4 `if`: `fila is None` (404), `fila.estado != "activa"` (409, ya cancelada), `fila.inicio < datetime.now()` (409, ya ha pasado) y `fila.inicio - datetime.now() < timedelta(hours=24)` (409, menos de 24 h). No hay `for`, `while` ni `except`; los `raise` y el `with` no son decisiones.
+3. Fórmula: V(G) = P + 1.
+4. Sustitución: V(G) = 4 + 1 = **5**.
+5. Comprobación: coincide con Ruff (`cancelar is too complex (5 > 1)`).
+6. Interpretación: `cancelar` necesita al menos 5 pruebas. Sin controlar el reloj solo puedo escribir 3 de forma fiable: la cita que no existe (404), la cancelación correcta y la cita ya cancelada, usando una fecha muy lejana (por ejemplo, en 2030), lo que es un apaño que caducará. Las otras 2 dependen de `datetime.now()`: «ya ha pasado» no se puede preparar por la API, porque `reservar` no deja crear citas en el pasado, y «menos de 24 h» depende de la hora a la que se ejecute la prueba.
+
+Ruff da a `reservar` una V(G) de **13**: 12 decisiones (9 `if` de validación, el `except`, el `for` de profesionales, el `if ocupado == 0` y el `if elegido is None`) más 1.
+
+Para el código nuevo propongo un umbral de **V(G) ≤ 10** por función: es el umbral original de McCabe, el que Ruff usa por defecto y el que recomienda NIST. Con él, `reservar` ya lo incumple, y se puede comprobar de forma automática en el pipeline.
+
+#### C.3 — Hotspots y bus factor (evidencia E5)
+
+| Archivo | Cambios (commits) | Suma de V(G) de sus funciones | Cambios × V(G) |
+|---|---|---|---|
+| `src/citas_api/servicio_citas.py` | 10 | 1 + 3 + 13 + 5 + 2 = 24 | 240 |
+| `src/citas_api/main.py` | 3 | 5 funciones × 1 = 5 | 15 |
+
+`git shortlog` de `servicio_citas.py`: Marta Ruiz 8 commits, Óscar Lema 2.
+
+✎ **¿Qué archivo es el hotspot y por cuánto? ¿Qué porcentaje de sus cambios hizo una sola persona y qué riesgo supone? ¿Cuántos de los 15 mensajes siguen Conventional Commits?**
+El hotspot es `servicio_citas.py`: 240 frente a 15, es decir, 16 veces más que `main.py`. Es a la vez el archivo que más cambia y el más complejo. Marta Ruiz hizo 8 de sus 10 cambios, el **80 %**: el bus factor es prácticamente 1. Si ella deja el equipo, nadie conoce a fondo el archivo más delicado, y eso explica el «nadie se atreve a tocarlo» del comentario de cabecera. Solo **4 de los 15** mensajes siguen Conventional Commits (`chore:`, `feat(dominio):`, `docs:` y `fix:`), un 27 %. El resto («hotfix horario hasta 19:30», «wip justificantes», «arreglo cancelar: 24h y SMS»…) no dice qué tipo de cambio es, así que el historial ayuda poco a entender qué se rompió y cuándo.
+
+#### C.4 — Ratio de deuda técnica
+
+✎ **Cálculo completo**
+
+1. Pregunta: ¿qué proporción del coste de escribir citas-api habría que invertir para eliminar su deuda técnica, y qué calificación le corresponde?
+2. Datos: L = 431 líneas; D = 36 min; c = 30 min/línea.
+3. Fórmula: Ratio = D / (c × L).
+4. Sustitución: Ratio = 36 min / (30 min/línea × 431 líneas) = 36 / 12 930 = 0,0028 = **0,28 % ≈ 0,3 %**.
+5. Comprobación: coincide, redondeado, con el `sqale_debt_ratio` de la E4 (0,3). Está entre 0 % (sin deuda) y 100 % (tan caro como reescribirlo), muy cerca de 0.
+6. Interpretación: como el ratio es menor del 5 %, la calificación de mantenibilidad es **A**.
+
+**¿Refleja la calificación el miedo del equipo a tocar este código?** No. La A solo suma *code smells* locales, y en el C.2 y el C.3 he visto lo que no mide: `reservar` tiene V(G) 13, una sola clase depende de la base de datos, del SMTP y del reloj, el 80 % de los cambios del hotspot son de una persona y hay una inyección SQL. Un código pequeño y mal diseñado puede sacar una A. Por eso el plan de ACS tiene que combinar varias métricas (GQM) en lugar de fiarse solo del ratio.
+
+#### C.5 — La vulnerabilidad del historial
+
+Con la API arrancada, la petición normal `curl -s "localhost:18000/pacientes/600111333/citas"` devuelve solo la cita de ese paciente (Ref. 3). La misma petición con una condición siempre verdadera inyectada en el teléfono devuelve **las 4 citas de todos los pacientes**: el teléfono se concatena dentro del SQL con un f-string (`WHERE telefono = '{tel}'`). Probado solo contra mi API local y con datos ficticios.
+
+He creado un **borrador de aviso de seguridad privado** en GitHub («Inyección SQL en el historial de pacientes», paquete citas-api, versiones `<= 0.9.0`, CWE-89), sin publicarlo y sin pedir CVE. No la he corregido todavía: en la Parte E escribiré primero la prueba que la demuestra en rojo.
+
+✎ **¿Qué severidad le he asignado y por qué? ¿De cuánto tiempo dispongo para corregirla? ¿La detectó SonarQube en C.1, y cómo la clasificó?**
+Con CVSS 3.1 (`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`) sale **7,5, alta**: se explota por red, es fácil, no requiere usuario ni interacción del paciente y la confidencialidad es total. Pero en el plan la trato como **crítica** por el contexto: son datos de salud, categoría especial del art. 9 del RGPD, la API no tiene autenticación y basta una URL para leer las citas de todos los pacientes; una fuga real obligaría a notificar a la AEPD en 72 horas. Según el plan de ReservaSalud (crítica 48 h, alta 7 días), dispongo de **48 horas** para corregirla. SonarQube sí la detectó en el C.1: la regla `pythonsecurity:S3649`, «SQL Injection via HTTP request in ServicioCitas.historial()», en la línea 179, clasificada como **vulnerabilidad** de seguridad por su análisis de flujo de datos (sigue el parámetro desde la petición HTTP hasta la consulta). Es la que deja la Security rating en E. Ruff, en cambio, no la vio.
+
 ## Sesión 2 (Partes D a F)
 
 ## Sesión 3 (Partes G y H)

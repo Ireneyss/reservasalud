@@ -12,19 +12,14 @@ He leído la política de uso de IA de la asignatura.
 - **Qué hace (con mis palabras):** `which docker` dice qué programa se ejecuta al escribir docker. `docker info` pregunta al motor de Docker en qué sistema corre: si responde «Docker Desktop», Ubuntu está hablando con el de Windows. `dpkg -l | grep …` busca paquetes de Docker instalados en Ubuntu; si no encuentra ninguno, muestra el mensaje OK.
 - **Evidencia de ejecución:** salida de la Parte 0 en la bitácora (hello-world, Docker Compose v5.7.0 y oralab-26ai en estado healthy) y evidencia E1.
 
-<!--
-Si usáis IA: borrad la línea «No he usado IA.» y copiad el bloque de abajo una vez por cada uso,
-numerando las entradas (## Entrada 1, ## Entrada 2…). La entrada de ejemplo sin tocar no cuenta.
-Los siete campos son obligatorios; si fue solo como tutor o para la ortografía, escribid
-«no aplica» en «Código recibido» y en «Evidencia de ejecución».
 
-## Entrada N
+## Entrada 2
 
-- **Herramienta:**
-- **Prompt (literal, copiado tal cual):**
-- **Código recibido (el fragmento, o la ruta del archivo donde está):**
-- **Dónde lo usé (parte, archivo o pregunta):**
-- **Propósito (para qué lo necesitaba):**
-- **Qué hace (con mis palabras; línea a línea si es corto):**
-- **Evidencia de ejecución:**
--->
+- **Herramienta:** Claude (claude.ai)
+- **Prompt (literal, copiado tal cual):** «voy a hacer la parte c mañana, acabo de terminar la b, dime como apago»
+- **Código recibido (el fragmento, o la ruta del archivo donde está):** para apagar: `docker compose stop`, `deactivate` y, opcional en PowerShell, `wsl --shutdown`; para retomar: `source .venv/bin/activate`, `docker compose start`, `docker compose ps` y `git switch docs/diagnostico 2>/dev/null || git switch -c docs/diagnostico`
+- **Dónde lo usé (parte, archivo o pregunta):** entre la Parte B y la Parte C (fin de la sesión del 30/11 y comienzo de la del 01/12)
+- **Propósito (para qué lo necesitaba):** parar el entorno al terminar la Parte B sin perder las citas de prueba, que necesitaba en el Paso C.5, y retomar al día siguiente en la misma rama.
+- **Qué hace (con mis palabras):** `docker compose stop` para los tres contenedores sin borrarlos, así que la base de datos conserva las citas; en cambio `make parar` hace `docker compose down --volumes` y las borraría. `deactivate` sale del entorno virtual y `wsl --shutdown` apaga Ubuntu para liberar memoria. Al día siguiente, `docker compose start` arranca los mismos contenedores, `docker compose ps` comprueba que están en marcha y `git switch … || git switch -c …` cambia a la rama docs/diagnostico si existe o la crea si no.
+- **Evidencia de ejecución:** salida de `docker compose ps` del 01/12, con los contenedores creados «13 hours ago» (los mismos del día anterior), y la prueba del Paso C.5, que devolvió las 4 citas creadas el 30/11.
+
