@@ -12,6 +12,7 @@ Cada cambio de este plan se hace por Pull Request, como el código.
 |---|---|---|---|
 | 0.0 | — | — | Plantilla vacía |
 | 0.1 | 2026-12-01 | E050 | Primera versión: alcance y línea base (Parte C), requisitos RC-1 a RC-6, normativa, roles, Definition of Done, inicio de la estrategia de pruebas, gates G0–G6, seguridad, métricas, riesgos y revisión |
+| 0.1 · cierre | 2026-12-01 | E050 | Cierre del Lab 2 (Parte J): G0–G3 implantados con su evidencia (§7), comprobación periódica de Dependabot y credenciales de desarrollo (§8), riesgo de la inyección SQL actualizado (§13) y valores medidos en la v1.0.0 (§12) |
 
 ## 1. Propósito, alcance y contexto  ·  Lab 2
 
@@ -100,15 +101,15 @@ Los casos se eligen con partición de equivalencia y valores límite (Parte E). 
 
 | Gate | Criterio | Umbral | Acción | Responsable | Evidencia | Estado |
 |---|---|---|---|---|---|---|
-| G0 · Antes de cada commit | Estilo, formato, secretos y contratos de arquitectura | 0 errores de Ruff, 0 secretos de Gitleaks, 0 contratos rotos de import-linter | Hard en local: el commit no se crea | Autora | Salida de `pre-commit run --all-files` | En implantación (Lab 2) |
-| G1 · En cada PR | Build, estilo, arquitectura, pruebas, SAST y SCA | Build y pruebas en verde; 0 hallazgos de Semgrep; 0 vulnerabilidades altas o críticas corregibles en Trivy | Hard: check obligatorio del ruleset | Autora | Ejecución de GitHub Actions enlazada en el PR | En implantación (Lab 2) |
-| G2 · Calidad del código nuevo | Clean as You Code | Quality gate «Sonar way» aprobado en el código nuevo (cobertura ≥ 80 % y duplicación ≤ 3 % en el código nuevo, sin issues nuevos) | Hard: check obligatorio | Autora | Comentario y panel de SonarQube Cloud | En implantación (Lab 2) |
-| G3 · Revisión | Aprobación de un propietario del código | 1 aprobación de un code owner que no sea el autor, sobre el último push | Hard: el ruleset impide fusionar | Revisor asignado | Revisión aprobada en el PR | En implantación (Lab 2) |
+| G0 · Antes de cada commit | Estilo, formato, secretos y contratos de arquitectura | 0 errores de Ruff, 0 secretos de Gitleaks, 0 contratos rotos de import-linter | Hard en local: el commit no se crea | Autora | `.pre-commit-config.yaml` (`pre-commit install`); pruebas de fuego E12a (Gitleaks) y E12b (import-linter) | **Implantado** (Lab 2, PR #26) |
+| G1 · En cada PR | Build, estilo, arquitectura, pruebas, SAST y SCA | Build y pruebas en verde; 0 hallazgos de Semgrep; 0 vulnerabilidades altas o críticas corregibles en Trivy | Hard: check obligatorio del ruleset | Autora | `.github/workflows/calidad.yml`: checks «G1 · Build, estilo, arquitectura y pruebas», «G1 · SAST (Semgrep)» y «G1 · SCA (Trivy)»; E13a, E13b y E14a | **Implantado** (Lab 2, PR #26) |
+| G2 · Calidad del código nuevo | Clean as You Code | Quality gate «Sonar way» aprobado en el código nuevo (cobertura ≥ 80 % y duplicación ≤ 3 % en el código nuevo, sin issues nuevos) | Hard: check obligatorio | Autora | Check «G2 · SonarQube Cloud (Sonar way)» con `sonar.qualitygate.wait=true` y `sonar-project.properties`; E13b | **Implantado** (Lab 2, PR #26) |
+| G3 · Revisión | Aprobación de un propietario del código | 1 aprobación de un code owner que no sea el autor, sobre el último push | Hard: el ruleset impide fusionar | Revisor asignado | `.github/CODEOWNERS` y ruleset «main protegida» (1 aprobación de code owner, último push, conversaciones resueltas, 4 checks obligatorios con la rama al día, sin bypass); E14b y E14c | **Implantado** (Lab 2, PR #26) |
 | G4 · Cadena de suministro (merge y build) | La versión que se publica es la que se construyó y probó | SBOM CycloneDX, artefacto firmado y 0 CVE críticas | Hard: sin firma ni SBOM no se promociona | Autora | SBOM, firma y procedencia adjuntas a la versión | Planificado (Lab 4) |
 | G5 · Validación (staging) | El sistema completo funciona antes de producción | Pruebas de integración y E2E en verde, DAST de referencia sin alertas altas y rendimiento dentro del SLO (umbrales con la línea base del Lab 3) | Soft al principio, hard cuando haya línea base | Autora | Informes de E2E, DAST y rendimiento del pipeline | Planificado (Lab 3) |
 | G6 · Análisis canary | La versión nueva se comporta en producción al menos como la estable | SLIs del canary ≥ línea base de la versión estable, con despliegue progresivo 5 % → 25 % → 100 % | Hard: reversión automática si el canary empeora | Autora, con el Tech Lead | Análisis del canary y registro del despliegue | Planificado (Lab 5) |
 
-Los gates siguen el pipeline de referencia del Tema 3 (§3.4.3): lo rápido y barato primero (*fail fast*). Al empezar, G0 a G3 entran como *soft gates* (§3.8.5): el ruleset de `main` pide PR pero 0 aprobaciones. En la Parte I se endurecen a *hard gates*, con checks obligatorios y 1 aprobación. Los umbrales de G4 a G6 se calibrarán con la línea base de cada laboratorio, no se copian del plan v3.2.
+Los gates siguen el pipeline de referencia del Tema 3 (§3.4.3): lo rápido y barato primero (*fail fast*). Al empezar, G0 a G3 entran como *soft gates* (§3.8.5): el ruleset de `main` pide PR pero 0 aprobaciones. En la Parte I se endurecen a *hard gates*, con checks obligatorios y 1 aprobación. Los umbrales de G4 a G6 se calibrarán con la línea base de cada laboratorio, no se copian del plan v3.2. Desde el PR #26 (01/12/2026), G0 a G3 son *hard gates*, y las pruebas de fuego (E12 y E14) demuestran que cada uno bloquea lo que debe. G2 también se ejecuta en cada fusión a `main`: el 01/12/2026 se puso en rojo en `main` por una contraseña escrita en el código (`secrets:S6698`, BLOCKER) que entró con la refactorización; se corrigió en el PR #30 y el quality gate de `main` volvió a «OK».
 
 **Excepción (break-glass):** solo con la aprobación del Tech Lead y del revisor asignado, abriendo un Issue que explique el motivo. En las 24 horas siguientes se registra en ese mismo Issue qué gate se saltó, quién lo aprobó y cuándo se restauró.
 
@@ -119,6 +120,8 @@ Los gates siguen el pipeline de referencia del Tema 3 (§3.4.3): lo rápido y ba
 **Controles al terminar el Lab 2:**
 - SAST: Semgrep en G1, con una regla propia contra la inyección SQL, y SonarQube Cloud en G2.
 - SCA: Trivy en G1 sobre el lockfile y Dependabot (alertas y actualizaciones de seguridad agrupadas).
+- Comprobación periódica de Dependabot: en el Lab 2 las alertas estuvieron desactivadas sin que nadie lo notara hasta la Parte I. En cada revisión del plan (§14) se comprueba que siguen activas: `gh api repos/Ireneyss/reservasalud/vulnerability-alerts` debe responder 204 y `…/automated-security-fixes`, `"enabled": true`.
+- Credenciales: ninguna contraseña en el código de `src/` (PR #30: `DATABASE_URL` solo se lee del entorno). Las de `compose.yaml` y `tests/caracterizacion/conftest.py` son de un entorno de desarrollo con datos ficticios; en el despliegue real (Lab 4) irán en secretos del entorno.
 - Secretos: Gitleaks en G0.
 - Rama `main` protegida por un ruleset sin excepciones: PR obligatorio, sin force push ni borrado y, desde la Parte I, checks y aprobación obligatorios.
 - Divulgación: las vulnerabilidades se documentan en avisos de seguridad privados. Primer caso: GHSA-j2xh-x236-54f7 (inyección SQL en el historial, CVSS 3.1 7,5), tratada como crítica por afectar a datos de salud.
@@ -133,25 +136,27 @@ Los gates siguen el pipeline de referencia del Tema 3 (§3.4.3): lo rápido y ba
 
 | Métrica | Línea base v0.9 (01/12/2026) | v1.0.0 (Parte J) |
 |---|---|---|
-| Vulnerabilidades (SonarQube Cloud) | 7 | |
-| Security rating | E | |
-| Ratio de deuda técnica · calificación | 0,3 % · A | |
-| V(G) máxima | 13 (`reservar`) | |
-| Funciones con V(G) > 10 | 1 | |
-| Contratos de arquitectura cumplidos | No hay contratos | |
-| Pruebas de caracterización | 1 de ejemplo | |
-| Pruebas unitarias sin Docker | 0 | |
-| Bus factor del hotspot | 80 % de una persona | |
-| Commits con Conventional Commits | 4 de 15 | |
-| Lead time for changes (DORA) | No se mide todavía (Lab 5) | |
-| Change failure rate (DORA) | No se mide todavía (Lab 5) | |
+| Vulnerabilidades (SonarQube Cloud) | 7 | 0 (la última, `secrets:S6698`, corregida en el PR #30) |
+| CVE altas en dependencias | 4 (python-multipart 0.0.17) | 0: Trivy en verde; la dependencia se eliminó (ADR-0003) |
+| Cobertura | Sin medir (1 prueba de ejemplo) | 99,3 % (SonarQube Cloud, quality gate de `main` en «OK») |
+| Security rating | E | A |
+| Ratio de deuda técnica · calificación | 0,3 % · A | 0,0 % · A |
+| V(G) máxima | 13 (`reservar`) | 8 (`validar_solicitud`, Ruff C901) |
+| Funciones con V(G) > 10 | 1 | 0 |
+| Contratos de arquitectura cumplidos | No hay contratos | 3 de 3 (`lint-imports`, E11b) |
+| Pruebas de caracterización | 1 de ejemplo | 33 (E6) |
+| Pruebas unitarias sin Docker | 0 | 20, 2,3 ms por prueba (E10a y E10b) |
+| Bus factor del hotspot | 80 % de una persona | `servicio_citas.py` eliminado; todo el código tiene dos code owners y revisión obligatoria (G3) |
+| Commits con Conventional Commits | 4 de 15 | 19 de 19 en `main` desde el inicio del Lab 2 |
+| Lead time for changes (DORA) | No se mide todavía (Lab 5) | No se mide todavía (Lab 5) |
+| Change failure rate (DORA) | No se mide todavía (Lab 5) | No se mide todavía (Lab 5) |
 
 ## 13. Riesgos  ·  Lab 2
 
 | Riesgo | Probabilidad | Impacto | Mitigación |
 |---|---|---|---|
 | Bus factor: el 80 % de los cambios de `servicio_citas.py` son de una sola persona; si se va, nadie conoce el hotspot | Alta | Alto | Revisión obligatoria por otro propietario (G3), CODEOWNERS con dos personas, ADR para cada decisión y pruebas de caracterización que documentan el comportamiento |
-| Fuga de datos de salud por la inyección SQL del historial | Alta mientras no se corrija | Muy alto (RGPD art. 9, notificación a la AEPD) | Aviso privado, corrección en 48 h con prueba de regresión (Parte E) y regla de Semgrep que impide que vuelva (G1) |
+| Fuga de datos de salud por la inyección SQL del historial | Baja desde la corrección (PR #13, aviso cerrado); la regla de Semgrep impide que vuelva (E14a) | Muy alto (RGPD art. 9, notificación a la AEPD) | Aviso privado, corrección en 48 h con prueba de regresión (Parte E) y regla de Semgrep que impide que vuelva (G1) |
 | Regresiones al refactorizar: no hay pruebas y la lógica depende de la base de datos, el SMTP y el reloj | Media | Alto | Pruebas de caracterización antes de tocar el código; refactorizar en pasos pequeños por PR; no mezclar refactorizar y corregir |
 | Dependencias de terceros con vulnerabilidades publicadas | Media | Alto | Trivy en G1 y Dependabot; plazos de §8 |
 | Pruebas frágiles que dependen de la fecha en que se ejecutan | Alta | Medio | Inyectar un reloj (puerto) y usar fechas fijas en las pruebas unitarias (Parte G) |
