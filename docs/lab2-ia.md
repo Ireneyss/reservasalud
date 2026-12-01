@@ -33,3 +33,23 @@ He leído la política de uso de IA de la asignatura.
 - **Propósito (para qué lo necesitaba):** fijar con pruebas el comportamiento actual de citas-api antes de refactorizar, elegir los casos del horario con partición de equivalencia y valores límite, y corregir la inyección SQL con una prueba que primero falla y después pasa.
 - **Qué hace (con mis palabras):** cada prueba sigue el patrón preparar, actuar y comprobar. La fixture `cliente` vacía la tabla de citas y el buzón antes de cada prueba y llama a la API dentro del proceso; `buzon_sms` lee los SMS de Mailpit; `dia_laborable()` da una fecha futura de lunes a viernes para que las pruebas no caduquen. `pytest.mark.parametrize` ejecuta la misma prueba con varios datos (las seis entradas no válidas y las diez horas del horario) y `ids=` pone un nombre legible a cada caso, como «BVA 19:30». Las pruebas comprueban la respuesta completa y también el efecto lateral, el SMS. Dos pruebas fijan a propósito comportamientos sospechosos (el solape de las 10:15 y la cardiología que termina a las 20:15), con un comentario y su Issue. La corrección pasa el teléfono como parámetro enlazado: la base de datos lo trata siempre como un dato y nunca como parte de la orden SQL, así que una comilla ya no cambia la consulta.
 - **Evidencia de ejecución:** E7a (la prueba de inyección falla antes de corregir, código de salida 1), E7b (pasa después) y E6 (33 casos de caracterización en verde), en `docs/evidencias/lab2/`; PR #12 y PR #13.
+
+## Entrada 4
+
+- **Herramienta:** ChatGPT (plan Gratis, modo «Pensar»), en un chat nuevo
+- **Prompt (literal, copiado tal cual):** «Actúa como revisor senior de código Python. Revisa este archivo como si fuera un Pull Request. Para cada problema indica: línea, principio o regla que incumple, gravedad (alta, media, baja) y una propuesta concreta de cambio. Incluye diseño (SOLID), seguridad, pruebas y estilo.» (la instrucción de la guía), seguida del contenido de `src/citas_api/servicio_citas.py`
+- **Código recibido (el fragmento, o la ruta del archivo donde está):** no aplica: no he incorporado al repositorio ninguna de sus propuestas de código. Su respuesta completa está en `docs/evidencias/lab2/E8_revision-ia.md`.
+- **Dónde lo usé (parte, archivo o pregunta):** Parte F, Pasos F.2 y F.3 (`docs/revision-estructural.md`)
+- **Propósito (para qué lo necesitaba):** obtener una revisión del servicio heredado hecha por una IA y auditarla: qué acierta, qué es opinable y qué se inventa.
+- **Qué hace (con mis palabras):** la IA devolvió 19 hallazgos (4 altos, 10 medios y 5 bajos), una tabla SOLID, una propuesta de arquitectura y dos pruebas de ejemplo. Clasifiqué 15 comentarios: 10 correctos, 4 discutibles y 1 alucinación (una prueba de ejemplo que pasa sin llamar a citas-api, aunque el sistema sí permite el solape).
+- **Evidencia de ejecución:** E8 (la revisión tal cual) y la tabla de auditoría de `docs/revision-estructural.md`, con las ejecuciones que demuestran cada clasificación.
+
+## Entrada 5
+
+- **Herramienta:** Claude (claude.ai)
+- **Prompt (literal, copiado tal cual):** le pasé la revisión de ChatGPT (el texto de la E8) para auditarla juntas.
+- **Código recibido (el fragmento, o la ruta del archivo donde está):** los comandos de reproducción de la auditoría: seis `curl` simultáneos a `POST /citas` para la condición de carrera, `docker compose stop mailpit` seguido de una reserva y del historial, un `POST /citas` con fecha `+01:00`, otro con el teléfono `++34600111777`, el cambio temporal de `DURACIONES` probado con `pytest -m caracterizacion` y deshecho con `git restore`, y la prueba de ejemplo de ChatGPT copiada en `/tmp/test_gpt.py`.
+- **Dónde lo usé (parte, archivo o pregunta):** Parte F, Paso F.3 (columna «Prueba que lo demuestra»).
+- **Propósito (para qué lo necesitaba):** demostrar con ejecuciones, y no solo leyendo el código, si cada comentario de la IA era correcto, discutible o una alucinación.
+- **Qué hace (con mis palabras):** los `curl` con `&` lanzan las seis reservas a la vez para que compitan por el mismo hueco; parar Mailpit simula que la pasarela de SMS falla; la fecha con zona horaria y el teléfono con dos «+» comprueban entradas que la validación no contempla; aplicar el cambio de `DURACIONES` y ejecutar la suite de caracterización comprueba si una propuesta cambia el comportamiento; y ejecutar la prueba de ChatGPT demuestra que pasa sin probar el sistema.
+- **Evidencia de ejecución:** la salida de esos comandos, resumida en la tabla de auditoría de `docs/revision-estructural.md`.
