@@ -271,3 +271,5 @@ Porque `aplicacion/citas.py` importa `dominio.modelos` (para `Cita`, `validar_so
 **ADR-0002 (H.3).** `docs/adr/0002-arquitectura-como-prueba.md`: por qué convertimos la arquitectura en una prueba, las alternativas (revisión manual, una prueba propia con el módulo `ast` y no hacer nada) y el riesgo que aceptamos: que alguien añada excepciones con `ignore_imports` sin justificarlas. Lo controlamos exigiendo PR con aprobación de un code owner y una ADR para cada excepción.
 
 ## Sesión 4 (Partes I y J)
+
+Prueba de fuego de G3: este PR no se fusiona.
