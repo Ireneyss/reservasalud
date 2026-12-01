@@ -42,7 +42,7 @@ Cada cambio de este plan se hace por Pull Request, como el código.
 |---|---|---|---|---|
 | RC-1 | Seguridad · Confidencialidad | 0 vulnerabilidades altas o críticas abiertas más allá del plazo de §8 | Semgrep y Trivy en G1, SonarQube Cloud en G2 | 7 vulnerabilidades, 1 crítica (inyección SQL) |
 | RC-2 | Mantenibilidad · Modularidad | 0 contratos de arquitectura rotos en `main` | import-linter en G0 y G1 | No hay capas ni contratos |
-| RC-3 | Mantenibilidad · Capacidad para ser probado | Las reglas de `reservar` y `cancelar` se prueban sin Docker, con dobles para la base de datos, el SMS y el reloj, y la suite unitaria tarda menos de 1 s | `pytest -m "not caracterizacion"` y `scripts/medir_suites.sh` (Parte G) | 0 pruebas de esas reglas sin Docker; 2 de los 5 caminos de `cancelar` no se pueden probar sin controlar el reloj |
+| RC-3 | Mantenibilidad · Capacidad para ser probado | Las reglas de `reservar` y `cancelar` se prueban sin Docker, con dobles para la base de datos, el SMS y el reloj, y el tiempo de la suite unitaria se fija como umbral después de medirlo con `scripts/medir_suites.sh` en la Parte G (no hay línea base antes) | `pytest -m "not caracterizacion"` y `scripts/medir_suites.sh` (Parte G) | 0 pruebas de esas reglas sin Docker; 2 de los 5 caminos de `cancelar` no se pueden probar sin controlar el reloj |
 | RC-4 | Mantenibilidad · Analizabilidad | Ninguna función nueva o modificada con V(G) > 10 | Ruff C901 con `max-complexity = 10` en G0 y G1 | `reservar` = 13 |
 | RC-5 | Mantenibilidad · Modificabilidad | Código nuevo con calificación de mantenibilidad A (ratio de deuda ≤ 5 %) y sin issues nuevos | Quality gate «Sonar way» en G2 | Ratio global 0,3 % |
 | RC-6 | Fiabilidad · Disponibilidad (se medirá en el Lab 5) | Borrador de SLO de «Reservar cita»: ≥ 99,5 % de las peticiones válidas sin error 5xx en una ventana de 30 días. El plan v3.2 de un producto maduro exige 99,9 % (Tema 3, §3.8.4); partimos de un objetivo menos estricto porque aún no tenemos línea base de producción | SLI «peticiones no-5xx / válidas» en producción (Lab 5) | No se mide: no hay observabilidad |
@@ -110,7 +110,7 @@ Los casos se eligen con partición de equivalencia y valores límite (Parte E). 
 
 Los gates siguen el pipeline de referencia del Tema 3 (§3.4.3): lo rápido y barato primero (*fail fast*). Al empezar, G0 a G3 entran como *soft gates* (§3.8.5): el ruleset de `main` pide PR pero 0 aprobaciones. En la Parte I se endurecen a *hard gates*, con checks obligatorios y 1 aprobación. Los umbrales de G4 a G6 se calibrarán con la línea base de cada laboratorio, no se copian del plan v3.2.
 
-**Excepción (break-glass):** solo con la aprobación del Tech Lead y del revisor asignado, abriendo un Issue que explique el motivo y registrándolo en las 24 horas siguientes.
+**Excepción (break-glass):** solo con la aprobación del Tech Lead y del revisor asignado, abriendo un Issue que explique el motivo. En las 24 horas siguientes se registra en ese mismo Issue qué gate se saltó, quién lo aprobó y cuándo se restauró.
 
 ## 8. Seguridad y cadena de suministro  ·  Lab 2 y Lab 4
 
@@ -143,6 +143,8 @@ Los gates siguen el pipeline de referencia del Tema 3 (§3.4.3): lo rápido y ba
 | Pruebas unitarias sin Docker | 0 | |
 | Bus factor del hotspot | 80 % de una persona | |
 | Commits con Conventional Commits | 4 de 15 | |
+| Lead time for changes (DORA) | No se mide todavía (Lab 5) | |
+| Change failure rate (DORA) | No se mide todavía (Lab 5) | |
 
 ## 13. Riesgos  ·  Lab 2
 
