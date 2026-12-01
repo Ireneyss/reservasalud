@@ -1,0 +1,7 @@
+== EVIDENCIA E14c · alumno=E050 · repo=Ireneyss/reservasalud · rama=test/fuego-aprobacion · commit=6d13cd6 · hora=2026-12-01T14:53:37Z
+== QUÉ DEMUESTRA: G3: estado del PR sin aprobación
+== ORDEN: gh pr view --json mergeStateStatus,reviewDecision
+
+{"mergeStateStatus":"BLOCKED","reviewDecision":"REVIEW_REQUIRED"}
+
+== CÓDIGO DE SALIDA: 0
