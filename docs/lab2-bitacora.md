@@ -171,6 +171,56 @@ Con CVSS 3.1 (`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`) sale **7,5, alta**: se expl
 
 ## Sesión 2 (Partes D a F)
 
+### Parte D — Plan de ACS v0.1 y ADR-0001
+
+- `docs/quality/PLAN-ACS.md` pasa a la versión 0.1 con las secciones del Lab 2: alcance y línea base de la Parte C, requisitos RC-1 a RC-6, normativa (RGPD, NIS2/CRA y AI Act), RACI, Definition of Done, inicio de la pirámide de pruebas, gates G0 a G6 con sus cinco elementos, plazos de seguridad, métricas, riesgos y revisión. Los nombres de G4 a G6, los plazos (crítica 48 h, alta 7 días, media 30 días) y el SLO de referencia los comprobé con el Tema 3 (págs. 83 y 154 a 156). No copié los umbrales del plan v3.2: cada uno sale de mi línea base.
+- `docs/adr/0001-arquitectura-hexagonal.md`: decisión de refactorizar a puertos y adaptadores, con cinco opciones (hexagonal, capas clásicas sin inversión de dependencias, solo pruebas de extremo a extremo, reescribir y no hacer nada) y un indicador para saber si me equivoqué.
+- El plan entró por el PR #9, revisado por Liria18 con Conventional Comments (`praise:`, `question:`, `suggestion (non-blocking):` y `nitpick:`). Atendí sus tres observaciones en el commit `b2e6d64`: el umbral de 1 s de RC-3 no tenía línea base y ahora se fijará con la medición de la Parte G; añadí dos métricas DORA para el Lab 5; y aclaré dónde se registra un break-glass. Le respondí en el PR antes de fusionar.
+- Qué me bloqueó: al copiar la ADR desde la carpeta de Windows, Git la registró como ejecutable (`mode 100755`); lo corregí con `chmod 644` en el mismo PR.
+
+### Parte E — Pruebas de caracterización
+
+Suite de caracterización: 33 casos en verde (evidencia E6), 32 de comportamiento actual (PR #12) más la prueba de seguridad (PR #13).
+
+- `test_reservar.py`: duración de cardiología, asignación del siguiente profesional, 409 cuando todos están ocupados, normalización del teléfono, texto exacto del SMS, seis entradas no válidas con `pytest.mark.parametrize` (sin SMS) y el solape de cardiología a las 10:00 y a las 10:15.
+- `test_horario.py`: partición de equivalencia y valores límite del horario, el sábado y la cita de cardiología de las 19:30.
+- `test_cancelar_historial.py`: cancelación con SMS, cancelar dos veces, cita inexistente, hueco liberado, historial ordenado con su estado, paciente sin citas y `/especialidades`.
+
+✎ **Partición de equivalencia de la hora de inicio**
+
+| Clase de equivalencia de la hora de inicio | ¿Válida o no válida? | Representante elegido |
+|---|---|---|
+| Antes de la apertura | No válida (422, «Fuera del horario de consulta») | 07:00 |
+| Dentro del horario, en múltiplos de 15 minutos | Válida (201) | 12:00 |
+| Después del último inicio permitido | No válida (422, «Fuera del horario de consulta») | 20:00 |
+| Minuto que no es múltiplo de 15 | No válida (422, «Las citas empiezan cada 15 minutos») | 10:10 |
+| Sábado o domingo | No válida (422, «La consulta no abre en fin de semana») | el sábado de dentro de dos semanas a las 10:00 |
+
+✎ **Valores límite**
+
+| Límite | Valor justo debajo | Valor en el límite | Valor justo encima |
+|---|---|---|---|
+| Apertura (08:00), con paso de 15 min | 07:45 → 422 | 08:00 → 201 | 08:15 → 201 |
+| Último inicio (19:30), con paso de 15 min | 19:15 → 201 | 19:30 → 201 | 19:45 → 422 |
+
+Los dos límites son inclusivos porque el código rechaza con `inicio.time() < time(8, 0)` y `inicio.time() > time(19, 30)`: 08:00 y 19:30 no cumplen ninguna de las dos condiciones. El orden de las comprobaciones también importa: un 10:10 recibe el mensaje de los 15 minutos y no el del horario, porque esa regla se comprueba antes.
+
+**La pregunta incómoda:** una cita de cardiología a las 19:30 termina a las 20:15, después del cierre, y la API la acepta (201). La fijé tal cual con un comentario en la prueba y abrí el Issue #11.
+
+**El solape:** una cardiología a las 10:00 dura hasta las 10:45, pero otra a las 10:15 se asigna también a la Dra. Lucía Ferrer, porque el servicio solo comprueba si el profesional tiene otra cita que empiece exactamente a la misma hora. En una clínica no es lo esperable: la doctora tendría dos pacientes a la vez. Lo fijé en la prueba con un comentario y abrí el Issue #10. No lo corrijo en este laboratorio: primero se caracteriza y se refactoriza; mezclar refactorizar y corregir rompería ese orden.
+
+**La regla de las 24 horas:** no he escrito su prueba. Para que una cita esté a menos de 24 horas tiene que empezar mañana, pero mañana puede ser sábado o pueden ser ya las 20:00, así que la prueba pasaría o fallaría según el día y la hora en que se ejecute: sería no determinista. Tampoco se puede probar «la cita ya ha pasado», porque `reservar` no deja crear citas en el pasado. Son los dos caminos de `cancelar` que dependen de `datetime.now()`; en la Parte G se podrán probar a cualquier hora inyectando un reloj.
+
+**La inyección SQL, de rojo a verde (PR #13):**
+
+1. Escribí `test_historial_no_es_vulnerable_a_inyeccion_sql`, que reproduce el ataque del C.5 y exige una lista vacía. Con el código original falló: la API devolvió la cita de otro paciente (evidencia E7a, código de salida 1).
+2. Corregí `historial()`: la consulta pasa a ser un texto fijo con el parámetro con nombre `:t` y el teléfono viaja aparte (`{"t": tel}`), como en el resto de consultas del archivo.
+3. La prueba pasó (E7b) y la suite completa siguió en verde, 33 casos (E6): cambié un comportamiento a propósito, y solo ese.
+4. Rellené la tabla «Findings addressed» del PR, y en el aviso de seguridad privado GHSA-j2xh-x236-54f7 indiqué la versión corregida (1.0.0) y lo cerré, sin publicarlo y sin CVE.
+
+**Qué me bloqueó:** `ruff format --check` marca `servicio_citas.py` por líneas antiguas del equipo fundador que no siguen el formato de Ruff (los diccionarios del `INSERT` y los textos de los SMS). No las reformateé en el PR de la corrección para no mezclar un cambio de estilo con un arreglo de seguridad; se resolverá con `pre-commit` en la Parte I. Además, el análisis automático de SonarQube Cloud no analiza los PR, solo `main`, así que el veredicto de G2 en cada PR llegará con el pipeline de la Parte I.
+
+
 ## Sesión 3 (Partes G y H)
 
 ## Sesión 4 (Partes I y J)
