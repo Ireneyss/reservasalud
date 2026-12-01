@@ -53,3 +53,13 @@ He leído la política de uso de IA de la asignatura.
 - **Propósito (para qué lo necesitaba):** demostrar con ejecuciones, y no solo leyendo el código, si cada comentario de la IA era correcto, discutible o una alucinación.
 - **Qué hace (con mis palabras):** los `curl` con `&` lanzan las seis reservas a la vez para que compitan por el mismo hueco; parar Mailpit simula que la pasarela de SMS falla; la fecha con zona horaria y el teléfono con dos «+» comprueban entradas que la validación no contempla; aplicar el cambio de `DURACIONES` y ejecutar la suite de caracterización comprueba si una propuesta cambia el comportamiento; y ejecutar la prueba de ChatGPT demuestra que pasa sin probar el sistema.
 - **Evidencia de ejecución:** la salida de esos comandos, resumida en la tabla de auditoría de `docs/revision-estructural.md`.
+
+## Entrada 6
+
+- **Herramienta:** Claude (claude.ai)
+- **Prompt (literal, copiado tal cual):** no hubo un prompt específico para las pruebas: Claude me las propuso en la misma conversación del Lab 2 a partir del enunciado del Paso G.7.
+- **Código recibido (el fragmento, o la ruta del archivo donde está):** las pruebas unitarias que no vienen en el enunciado: en `tests/unit/test_casos_de_uso.py`, todas salvo las dos de ejemplo (`test_reserva_asigna_primer_profesional_libre_y_notifica` y `test_segunda_reserva_a_la_misma_hora_va_al_siguiente`); y el archivo completo `tests/unit/test_api.py`.
+- **Dónde lo usé (parte, archivo o pregunta):** Parte G, Paso G.7 (PR «test: pruebas unitarias con dobles»).
+- **Propósito (para qué lo necesitaba):** probar las reglas de reservar y cancelar sin Docker, incluida la regla de las 24 horas que no se podía probar en la Parte E, y comprobar que la API traduce los errores de negocio a códigos HTTP.
+- **Qué hace (con mis palabras):** las pruebas de `test_casos_de_uso.py` crean los casos de uso con dobles: un repositorio en memoria (fake), un notificador que guarda los SMS (spy) y un reloj que siempre da la misma hora (stub). Comprueban que sin profesionales libres se lanza `SinDisponibilidad` y no se envía SMS, las reglas de fecha (pasado, sábado, minuto 10 y 19:45), cancelar una cita inexistente, una pasada y dos veces, que una cita cancelada libera el hueco y que el historial quita los espacios del teléfono. La de las 24 horas usa valores límite: con 24 h y 1 min se permite, con 24 h exactas también (la regla usa `<`) y con 23 h 59 min se rechaza. `test_api.py` monta la aplicación con `crear_app` y los dobles, y comprueba las respuestas 201, 422, 404 y 409.
+- **Evidencia de ejecución:** E10b (20 pruebas unitarias en verde con Docker parado) y E10a (medición de las dos suites).
