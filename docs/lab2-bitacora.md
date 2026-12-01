@@ -223,6 +223,14 @@ Los dos límites son inclusivos porque el código rechaza con `inicio.time() < t
 
 **Verificación independiente en SonarQube Cloud:** tras fusionar la corrección, el análisis automático no se relanzó solo (seguía en el análisis de `e2f8b68`). Lo desactivé y volví a activar en Administration → Analysis Method, y analizó `main` en `cdc5fac`. Resultado: `pythonsecurity:S3649` abiertas 0 y vulnerabilidades 6 (antes 7). La Security rating sigue en E porque las vulnerabilidades más graves que quedan son las contraseñas escritas en el código (`compose.yaml` y la URL por defecto de `servicio_citas.py`), no la inyección. Los dos avisos del análisis (versión de Python y `sonar.tests` sin configurar) se resolverán con `sonar-project.properties` en la Parte I.
 
+### Parte F — Revisión estructural y revisión entre compañeros
+
+**F.1 a F.3.** La revisión estructural del servicio heredado, la revisión hecha por una IA (evidencia E8) y su auditoría (10 comentarios correctos, 4 discutibles y 1 alucinación) están en `docs/revision-estructural.md`.
+
+**F.4 · Revisar el trabajo de mi compañero (Liria18).** Revisé sus dos PR con Conventional Comments:
+- **PR #9 (plan de ACS v0.1):** un `praise` (la línea base de §1 y §12 sale de mediciones reales), una `question` (de dónde sale el umbral de 50 ms de RC-3 y si se confirmaría con `scripts/medir_suites.sh`), una `suggestion` (añadir las métricas DORA a §12) y un `nitpick` (dónde y en qué plazo se registra un break-glass). Los atendió todos en un commit y lo aprobé.
+- **PR #13 (caracterización):** un `praise` (los valores límite 07:45/08:00/08:15 y 19:15/19:30/19:45), una `question` (por qué la prueba del historial con espacios solo comprobaba `len(...) == 1` y no la respuesta completa), una `suggestion` (que la prueba del 404 al cancelar fijara también que no cambia nada) y un `thought` (fijar el solape de las 10:15 con su Issue en vez de corregirlo). Reforzó las dos pruebas y lo aprobé.
+
 ## Sesión 3 (Partes G y H)
 
 ### Parte G — Refactorizar a puertos y adaptadores
@@ -306,3 +314,24 @@ Lo que vi además:
 - Al regenerar el lockfile, `pytest` dio 33 errores de conexión al puerto 15432: no había contenedores. `docker compose start` respondió que no había ninguno que arrancar, así que los creé de nuevo con `docker compose up -d` y salieron 53 passed.
 - La E12b la ejecuté dos veces, y en la segunda el import quedó repetido. Me quedé con la primera y descarté la segunda.
 - En la E14a pegué todos los bloques a la vez: `gh pr checks --watch` terminó antes de que GitHub registrara los checks, la evidencia capturó los jobs en `pending` y cerré el PR sin ver el resultado. Como cerrar un PR no cancela la ejecución en marcha, descarté esa captura y repetí la evidencia sobre la misma ejecución (`46671551189`) y el PR #27 (por eso su cabecera dice `rama=docs/evidencias-gates`). Desde entonces pego un bloque cada vez y espero unos segundos antes de `gh pr checks --watch`.
+
+### Parte J — Revisión final, Release y entrega
+
+**G2 en rojo en `main` y una vulnerabilidad que quedaba (antes del J.1).** Al consultar SonarQube Cloud para rellenar el §12, quedaba 1 vulnerabilidad (security rating E): `secrets:S6698`, BLOCKER, en `src/citas_api/api/app.py`. La URL por defecto de la base de datos llevaba la contraseña escrita en el código; entró con la refactorización (la raíz de composición de la Parte G). La ejecución del pipeline en `main` tras fusionar el PR #29 había terminado en rojo: falló el job «G2 · SonarQube Cloud (Sonar way)», porque en `main` el quality gate mira todo el código nuevo del periodo y esa vulnerabilidad estaba en él (al corregirla, el mismo job salió en verde). Lo corregí en un PR propio (#30): `DATABASE_URL` se lee solo del entorno (`os.environ["DATABASE_URL"]`), sin valor por defecto. `compose.yaml` y el `conftest.py` de la caracterización ya la definían, así que las 53 pruebas siguieron en verde. Usé el acceso directo y no un `if` con un error propio para no añadir una rama sin cubrir que bajara la cobertura del código nuevo. Tras fusionarlo, la ejecución de `main` salió en verde y el quality gate de `main` quedó en «OK»: 0 vulnerabilidades, security rating A, cobertura 99,3 % y deuda 0,0 %.
+
+**Cerrar el plan (J.1, PR #31).** En §7, G0 a G3 pasan a implantado, con el archivo o el check que los hace cumplir y sus evidencias (E12, E13 y E14). En §8 añadí la comprobación periódica de que Dependabot sigue activo (la pregunta de Liria en el PR #26) y la nota sobre las credenciales de desarrollo de `compose.yaml` y `conftest.py` (su pregunta en el PR #30). En §13, el riesgo de la inyección SQL pasa a baja. Y en §12 rellené la columna v1.0.0 con lo que mide ahora el repositorio:
+
+| Métrica | Línea base v0.9 | v1.0.0 | Cómo lo medí |
+|---|---|---|---|
+| V(G) máxima | 13 (`reservar`) | 8 (`validar_solicitud`) | `ruff check --select C901` |
+| Pruebas | 1 de ejemplo | 33 de caracterización + 20 unitarias | `pytest --collect-only -m …` |
+| Contratos de arquitectura | ninguno | 3 de 3 | `lint-imports` |
+| Vulnerabilidades · security rating | 7 · E | 0 · A | API de SonarQube Cloud |
+| Deuda técnica · cobertura | 0,3 % · sin medir | 0,0 % · 99,3 % | API de SonarQube Cloud |
+| Conventional Commits | 4 de 15 | 19 de 19 en `main` desde el inicio del Lab 2 | `git log 245e606..HEAD` |
+
+La versión de `pyproject.toml` pasó a 1.0.0. El verificador terminó con 31 OK y una sola FALTA, la E15, que es la esperada: se guarda después de la Release.
+
+**La Release v1.0.0 (J.2).** `gh release create v1.0.0 --generate-notes` creó la etiqueta sobre `edff684` y redactó las notas con los 20 PR fusionados; como todos siguen Conventional Commits, la lista se entiende sola. `scripts/paquete_evidencias.sh` empaquetó `docs/evidencias/lab2/` (23 archivos, 20 KB) con su suma SHA-256 (`0b46fef5…aae5078f`), y los adjunté con `gh release upload`. GitHub calcula por su cuenta el *digest* de cada adjunto, y el del `.tar.gz` coincide con mi `.sha256`: quien descargue el paquete puede comprobar que es el que subí, la misma idea de integridad de la cadena de suministro del Lab 1. La E15 (`gh release view v1.0.0 --json tagName,url,assets`) muestra la etiqueta y los dos adjuntos; no está dentro del paquete porque se guarda después.
+
+**Lo que me llevo del Lab 2.** Un gate que no he visto fallar es una suposición. Lo comprobé dos veces sin buscarlo: Dependabot, que creía activado desde la Parte A, estaba apagado, y G2 en `main` detectó una contraseña que se había colado en la refactorización sin que nadie la viera.
