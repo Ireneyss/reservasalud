@@ -259,4 +259,15 @@ Medición: cinco ejecuciones de cada suite con `scripts/medir_suites.sh`. Caract
 6. Interpretación y decisión: por tanto, merece la pena que la mayoría de las pruebas nuevas sean unitarias y que la caracterización quede como red de seguridad. En el plan (RC-3) dejé el umbral de tiempo pendiente de esta medición; con ella lo fijo en **≤ 5 ms por prueba unitaria de media y sin Docker**, y la suite actual lo cumple (2,3 ms). Y sí, la prueba de las 24 horas es ahora determinista: usa `RelojFijo`, no la hora real, y en las cinco ejecuciones dio el mismo resultado (20 passed las cinco veces).
 
 
+### Parte H — La arquitectura como prueba
+
+**Contratos (H.1).** Añadí a `pyproject.toml` los tres contratos de import-linter: las capas `api > adaptadores > aplicacion > dominio`, que el dominio no importe frameworks ni infraestructura (fastapi, starlette, pydantic, sqlalchemy, psycopg, smtplib, httpx) y que los casos de uso no importen tecnología. `lint-imports` termina con `Contracts: 3 kept, 0 broken` (evidencia E11b). La línea `include_external_packages = true` es necesaria: sin ella, import-linter no ve los paquetes externos y se niega a evaluar los contratos «forbidden».
+
+**Prueba de fuego (H.2).** Añadí a propósito `import smtplib` y `from sqlalchemy import text` al principio de `dominio/modelos.py`. `lint-imports` terminó con código 1 y dos contratos rotos (evidencia E11a): el del dominio (`citas_api.dominio.modelos -> smtplib (l.3)` y `-> sqlalchemy (l.4)`) y el de los casos de uso, con la cadena completa: `citas_api.aplicacion.citas -> citas_api.dominio.modelos (l.5)` y `citas_api.dominio.modelos -> smtplib (l.3)`. Después deshice el cambio con `git restore`.
+
+✎ **¿Por qué se rompe también el contrato de los casos de uso si no he tocado `aplicacion/`? ¿Qué me dice eso sobre las dependencias transitivas?**
+Porque `aplicacion/citas.py` importa `dominio.modelos` (para `Cita`, `validar_solicitud` y `comprobar_cancelable`), y `modelos` pasó a importar `smtplib` y `sqlalchemy`. Al cargar los casos de uso se cargan también esas dos bibliotecas, aunque `citas.py` no las nombre: la dependencia es transitiva. import-linter lo detecta porque analiza el grafo completo de imports, no solo el archivo, y por eso enseña la cadena `aplicacion.citas -> dominio.modelos -> smtplib`. Me dice que mirar solo los imports de un archivo, como se hace en una revisión de un diff, no basta: un módulo hereda las dependencias de todo lo que importa, y una sola línea en el dominio contamina todas las capas que dependen de él. Por eso la regla tiene que comprobarse sobre el grafo y de forma automática.
+
+**ADR-0002 (H.3).** `docs/adr/0002-arquitectura-como-prueba.md`: por qué convertimos la arquitectura en una prueba, las alternativas (revisión manual, una prueba propia con el módulo `ast` y no hacer nada) y el riesgo que aceptamos: que alguien añada excepciones con `ignore_imports` sin justificarlas. Lo controlamos exigiendo PR con aprobación de un code owner y una ADR para cada excepción.
+
 ## Sesión 4 (Partes I y J)
