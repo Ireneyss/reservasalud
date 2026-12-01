@@ -12,3 +12,4 @@
 | E7b | Prueba de inyección SQL en verde tras la consulta parametrizada | [E7b_20261201T090721Z.txt](E7b_20261201T090721Z.txt) | `34f1158` | https://github.com/Ireneyss/reservasalud/pull/13 |
 | E6 | Suite de caracterización completa en verde | [E6_20261201T090722Z.txt](E6_20261201T090722Z.txt) | `34f1158` | https://github.com/Ireneyss/reservasalud/pull/13 |
 | E8 | Revisión de servicio_citas.py hecha por ChatGPT, copiada tal cual | [E8_revision-ia.md](E8_revision-ia.md) | — | Chat compartido: https://chatgpt.com/share/6b0ea6e0-b558-83eb-bb82-494944dad7ae |
+| E9 | Refactorización por pasos y caracterización en verde sin el servicio heredado | [E9_20261201T111512Z.txt](E9_20261201T111512Z.txt) | `044b5f6` |  |
